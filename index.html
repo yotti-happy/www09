@@ -711,5 +711,24 @@ renderTok(); renderCut(); renderMap(); renderEq(); renderAtt(); renderRead(); hR
 route();
 </script>
 
+<style>
+@media (max-width:640px){
+  .topbar{position:static}
+  .chapnav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+}
+</style>
+<script>
+(function(){
+  const base = drawArcs;
+  drawArcs = function(){
+    base();
+    const sc = document.querySelector(".att-scroll"), el = document.querySelector("#attRow .piece.sel");
+    if(!sc || !el || sc.offsetParent === null) return;
+    const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect();
+    sc.scrollLeft += (r.left + r.width/2) - (s.left + s.width/2);
+  };
+  if(location.hash === "#transformer") requestAnimationFrame(drawArcs);
+})();
+</script>
 </body>
 </html>
