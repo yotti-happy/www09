@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>生成AIのしくみ探検</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=RocknRoll+One&family=Zen+Maru+Gothic:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: 上に章ナビ（はじめに→4テーマ→まとめ）。1画面に1章だけ出し、下の「次へ」で進む。言葉は「パズルのピース」として全章で共通に描く。 */
+:root{
+  --bg:#F5F6FA; --surface:#FFFFFF; --ink:#1E2332; --muted:#5D6477; --line:#D9DEE9;
+  --accent:#D9333F; --accent-ink:#FFFFFF; --arc:#239A63; --att:#F2B705;
+  --p1:#FAD1D5; --p2:#FBE8A6; --p3:#CDEEC1; --p4:#C3EAF0; --p5:#DAD1F6; --pz:#E9ECF3;
+  --ok:#1D7A43; --ng:#C42A2A;
+  --f-display:"RocknRoll One","Hiragino Maru Gothic ProN","Zen Maru Gothic",sans-serif;
+  --f-body:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12151D; --surface:#1B202B; --ink:#E7EAF2; --muted:#A2AABB; --line:#2E3546;
+  --accent:#FF6B74; --accent-ink:#1A0C0D; --arc:#4FD196; --att:#E0B22A;
+  --p1:#5B2F35; --p2:#594A1F; --p3:#2E4D2B; --p4:#1E4A51; --p5:#3C345F; --pz:#2A3040;
+  --ok:#62D38E; --ng:#FF8B8B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12151D; --surface:#1B202B; --ink:#E7EAF2; --muted:#A2AABB; --line:#2E3546;
+  --accent:#FF6B74; --accent-ink:#1A0C0D; --arc:#4FD196; --att:#E0B22A;
+  --p1:#5B2F35; --p2:#594A1F; --p3:#2E4D2B; --p4:#1E4A51; --p5:#3C345F; --pz:#2A3040;
+  --ok:#62D38E; --ng:#FF8B8B; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16.5px;line-height:1.85}
+h1,h2{font-family:var(--f-display);font-weight:400;line-height:1.4;text-wrap:balance;margin:0}
+h1{font-size:clamp(26px,5vw,40px)}
+h2{font-size:clamp(22px,3.8vw,30px)}
+h3{font-size:17px;margin:0;font-weight:700}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:14px;line-height:1.7}
+mark{background:color-mix(in srgb,var(--att) 55%,transparent);color:inherit;padding:0 .15em;border-radius:3px}
+
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.topbar-in{max-width:960px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.brand{font-family:var(--f-display);font-size:17px;white-space:nowrap}
+.brand span{color:var(--accent)}
+.chapnav{display:flex;gap:4px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.chapnav a{text-decoration:none;color:var(--muted);font-size:14px;padding:4px 10px;border-radius:999px;border:1.5px solid transparent;white-space:nowrap}
+.chapnav a:hover{border-color:var(--line)}
+.chapnav a[aria-current="page"]{color:var(--accent-ink);background:var(--accent);font-weight:700}
+.chapnav a .n{font-family:var(--f-mono);font-size:12px;margin-right:4px}
+
+.wrap{max-width:960px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+.chapter{display:grid;gap:22px}
+.chap-head{display:grid;gap:10px}
+.tag{display:inline-block;justify-self:start;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;letter-spacing:.06em;padding:2px 12px;border-radius:6px}
+.lead{font-size:17px;max-width:42em}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:14px;min-width:0}
+.card.soft{background:var(--bg)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.btn{border:2px solid var(--ink);background:var(--surface);border-radius:10px;padding:7px 16px;cursor:pointer;font-weight:700}
+.btn:hover{background:var(--pz)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.pill{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 14px;cursor:pointer;font-size:15px}
+.pill[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:700}
+input[type=text],select{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 12px;width:100%}
+select{width:auto}
+
+/* robot guide */
+.guide{display:flex;gap:12px;align-items:flex-start}
+.guide svg{flex:0 0 56px;width:56px;height:56px}
+.bubble{position:relative;background:var(--surface);border:2px solid var(--ink);border-radius:14px;padding:10px 14px;font-size:15.5px;line-height:1.7;min-width:0}
+.bubble::before{content:"";position:absolute;left:-9px;top:18px;width:14px;height:14px;background:var(--surface);border-left:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+
+/* puzzle pieces */
+.pieces{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;min-width:0}
+.pc{display:inline-flex;flex-direction:column;align-items:center;gap:6px}
+.piece{position:relative;background:var(--p1);border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:8px;padding:6px 12px;font-weight:700;font-size:19px;line-height:1.3;white-space:nowrap}
+.piece::after{content:"";position:absolute;right:-9px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:inherit;border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);border-left-color:transparent;border-bottom-color:transparent;transform:rotate(45deg);z-index:1}
+.pc:last-child .piece::after{display:none}
+.piece.c0{background:var(--p1)}.piece.c1{background:var(--p2)}.piece.c2{background:var(--p3)}.piece.c3{background:var(--p4)}.piece.c4{background:var(--p5)}
+.piece.unk{background:var(--pz);border-style:dashed}
+.pid{font-family:var(--f-mono);font-size:13px;font-weight:700;border:2px solid var(--ink);border-radius:6px;padding:1px 8px;background:var(--surface)}
+.down{font-size:12px;color:var(--muted);line-height:1}
+
+/* flow (intro) */
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.flow a{display:grid;gap:6px;text-decoration:none;color:inherit;background:var(--surface);border:2px solid var(--ink);border-radius:14px;padding:14px;position:relative}
+.flow a:hover{transform:translateY(-2px);box-shadow:0 4px 0 var(--ink)}
+.flow .k{font-family:var(--f-mono);font-size:12px;color:var(--accent);font-weight:700}
+.flow b{font-size:17px}
+.flow small{color:var(--muted);font-size:14px;line-height:1.6}
+.flow a.weak{border-color:var(--accent);border-style:dashed}
+
+/* cut game */
+.cutline{display:flex;flex-wrap:wrap;align-items:center;font-size:26px;font-weight:700;row-gap:8px}
+.cutline .ch{padding:0 1px}
+.gap{width:22px;height:40px;border:none;background:none;cursor:pointer;position:relative;padding:0}
+.gap::before{content:"";position:absolute;left:50%;top:8px;bottom:8px;width:2px;margin-left:-1px;background:var(--line);border-radius:2px}
+.gap:hover::before{background:var(--muted)}
+.gap[aria-pressed="true"]::before{background:var(--accent);width:4px;margin-left:-2px;top:0;bottom:0}
+.fb{font-size:15px;min-height:1.5em}
+.fb.ok{color:var(--ok)}.fb.ng{color:var(--ng)}
+
+/* vector map */
+.mapwrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+@media (max-width:720px){.mapwrap{grid-template-columns:1fr}}
+.map svg{width:100%;height:auto;display:block}
+.map .pt{cursor:pointer}
+.vec{font-family:var(--f-mono);font-size:14px}
+.meter{height:14px;background:var(--pz);border-radius:7px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--arc);border-radius:7px;transition:width .35s}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:18px;font-weight:700}
+.eq .op{font-family:var(--f-mono);font-size:22px;color:var(--accent)}
+.result{background:var(--p3);border-radius:10px;padding:4px 14px;font-size:20px}
+
+/* attention */
+.att-scroll{overflow-x:auto;padding-bottom:6px}
+.att-stage{position:relative;padding-top:150px;display:inline-block;min-width:100%}
+.att-stage svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.att-row{display:inline-flex;gap:14px;padding:0 4px 4px}
+.att-row .piece{cursor:pointer;transition:background .25s}
+.att-row .piece.sel{outline:3px solid var(--accent);outline-offset:2px}
+.readrow{display:flex;flex-wrap:wrap;gap:8px}
+.readrow span{padding:4px 10px;border-radius:8px;background:var(--pz);font-weight:700;opacity:.25;transition:opacity .3s,background .3s}
+.readrow span.on{background:var(--p4)}
+
+/* hallucination */
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(6em,13em) 1fr 4.5em;gap:10px;align-items:center;font-size:15px}
+.bar .t{font-weight:700;overflow-wrap:anywhere}
+.bar .tr{height:16px;background:var(--pz);border-radius:4px;overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--muted);border-radius:4px;transition:width .3s}
+.bar.pick .tr i{background:var(--accent)}
+.bar .p{font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.bar{grid-template-columns:1fr 4em}.bar .tr{grid-column:1/-1;grid-row:2}}
+.answer{font-size:20px;font-weight:700;line-height:1.6}
+.verdict{border-radius:12px;padding:14px 16px;display:grid;gap:6px}
+.verdict.lie{background:color-mix(in srgb,var(--ng) 14%,var(--surface));border:2px solid var(--ng)}
+.verdict.true{background:color-mix(in srgb,var(--ok) 14%,var(--surface));border:2px solid var(--ok)}
+.verdict b.big{font-size:19px}
+.steps3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.steps3 div{border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--surface)}
+.steps3 b{display:block}
+.judge{display:grid;gap:12px}
+.jcard{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;background:var(--surface)}
+.jcard q{font-weight:700;quotes:"「" "」"}
+
+/* quiz */
+.q{display:grid;gap:8px}
+.opts{display:grid;gap:6px}
+.opt{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;cursor:pointer}
+.opt:hover{border-color:var(--accent)}
+.opt.right{border-color:var(--ok);box-shadow:inset 5px 0 0 var(--ok)}
+.opt.wrong{border-color:var(--ng);box-shadow:inset 5px 0 0 var(--ng)}
+.score{font-family:var(--f-display);font-size:22px}
+
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:34px;flex-wrap:wrap}
+.pager .btn{min-width:0}
+footer{margin-top:26px;font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="topbar"><div class="topbar-in">
+  <div class="brand">生成AIの<span>しくみ</span>探検</div>
+  <nav class="chapnav" id="chapnav" aria-label="章"></nav>
+</div></div>
+
+<main class="wrap">
+
+<!-- はじめに -->
+<section class="chapter" id="ch-intro" data-ch="intro">
+  <div class="chap-head">
+    <span class="tag">はじめに</span>
+    <h1>AIは、どうやって<br>文章を作っているの？</h1>
+    <p class="lead">ChatGPT や Gemini、Claude などの<b>生成AI</b>に質問すると、すらすらと文章で答えてくれます。でもAIは、人間のように「意味を考えて」書いているわけではありません。中では、下の順番で<b>計算</b>をしています。気になるところをクリックして、1つずつのぞいてみましょう。</p>
+  </div>
+  <div class="guide"><span data-robot></span><p class="bubble">こんにちは、ぼくはAIくん。このアプリでは、ぼくの頭の中で何が起きているかを見せるよ。むずかしい数式はなし！ さわって確かめてね。</p></div>
+  <div class="flow">
+    <a href="#token"><span class="k">STEP 1</span><b>トークン化</b><small>文章を「言葉のパーツ」に分けて、番号をつける</small></a>
+    <a href="#vector"><span class="k">STEP 2</span><b>ベクトル化</b><small>言葉の意味を「数字の座標」にして地図に置く</small></a>
+    <a href="#transformer"><span class="k">STEP 3</span><b>トランスフォーマー</b><small>文章全体を見て、言葉どうしのつながりを計算する</small></a>
+    <a href="#hallucination" class="weak"><span class="k">弱点</span><b>ハルシネーション</b><small>知らないことでも、それっぽいウソを作ってしまう</small></a>
+  </div>
+  <div class="card soft">
+    <h3>いちばん大事なポイント</h3>
+    <p>AIは最後に、<mark>「次に来そうな言葉」を確率で1つ選ぶ</mark>ことをくり返して文章を作ります。STEP 1〜3は、その予想をうまく当てるための下ごしらえです。そして、この「確率で選ぶ」しくみが、ハルシネーションという弱点の原因にもなっています。</p>
+  </div>
+</section>
+
+<!-- STEP1 トークン化 -->
+<section class="chapter" id="ch-token" data-ch="token" hidden>
+  <div class="chap-head">
+    <span class="tag">STEP 1</span>
+    <h2>トークン化 ― 言葉をレゴブロックにする</h2>
+    <p class="lead">AIは文字をそのまま計算できません。そこでまず、文章を<b>トークン</b>という小さなパーツに分けます。そして、それぞれのパーツにAIの辞書で決まった<b>背番号（ID）</b>をつけます。AIが計算しているのは、この番号の並びです。</p>
+  </div>
+
+  <div class="card">
+    <h3>文を入れると、パーツと番号に分かれるよ</h3>
+    <div class="row" id="tokPresets"></div>
+    <label for="tokIn" class="small muted">ここに好きな文を入力してもOK</label>
+    <input type="text" id="tokIn" value="今日はいい天気だ" autocomplete="off">
+    <div class="pieces" id="tokOut" aria-live="polite"></div>
+    <p class="small" id="tokNote"></p>
+  </div>
+
+  <div class="card">
+    <h3>やってみよう：あなたならどこで区切る？</h3>
+    <p class="small">文字と文字のあいだをクリックすると、区切り線が入ります。区切れたら「答え合わせ」を押してね。</p>
+    <div class="cutline" id="cutLine"></div>
+    <div class="row">
+      <button class="btn primary" id="cutCheck">答え合わせ</button>
+      <button class="btn" id="cutReset">やり直す</button>
+    </div>
+    <p class="fb" id="cutFb" aria-live="polite"></p>
+    <div class="pieces" id="cutAns" hidden></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h3>日本語は細かく分かれやすい</h3>
+      <p class="small">英語は単語のあいだにスペースがあるので区切りやすいです。日本語は漢字・ひらがな・カタカナがまざり、スペースもないので、英語より細かく分かれやすい傾向があります。</p>
+      <div class="pieces" id="enEx"></div>
+      <div class="pieces" id="jaEx"></div>
+      <p class="small muted">同じ意味でも、日本語のほうがトークンの数が多くなっています（このアプリでの例です）。</p>
+    </div>
+    <div class="card">
+      <h3>知らない言葉はどうなる？</h3>
+      <p class="small">辞書にない言葉は、もっと小さなパーツ（1文字ずつなど）に分けて表します。上の入力欄に、むずかしい言葉や自分の名前を入れてみよう。点線のパーツは、辞書になくてバラバラにされた文字です。</p>
+      <div class="guide"><span data-robot></span><p class="bubble">番号にすれば、どんな文章でも「数字の列」として計算できるんだ！</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- STEP2 ベクトル化 -->
+<section class="chapter" id="ch-vector" data-ch="vector" hidden>
+  <div class="chap-head">
+    <span class="tag">STEP 2</span>
+    <h2>ベクトル化（埋め込み）― 言葉の意味を地図にする</h2>
+    <p class="lead">番号だけでは「りんご」と「みかん」が似ていることは分かりません。そこでAIは、それぞれの言葉を<b>数字の並び（ベクトル）</b>に変えて、<b>意味の地図</b>の上に置きます。意味が似ている言葉は近くに、ちがう言葉は遠くに置かれます。</p>
+  </div>
+
+  <div class="card">
+    <div class="mapwrap">
+      <div class="map">
+        <div class="row small" style="margin-bottom:6px">
+          <label for="axX">横の軸</label><select id="axX"></select>
+          <label for="axY">たての軸</label><select id="axY"></select>
+        </div>
+        <svg id="mapSvg" viewBox="0 0 420 400" role="img" aria-label="意味の地図"></svg>
+      </div>
+      <div style="display:grid;gap:14px;align-content:start;min-width:0">
+        <h3>2つの言葉をクリックして、距離をくらべよう</h3>
+        <div id="vecInfo" class="small"></div>
+        <div>
+          <p class="small">似ている度</p>
+          <div class="meter"><i id="simBar" style="width:0%"></i></div>
+          <p class="small" id="simText"></p>
+        </div>
+        <div class="guide"><span data-robot></span><p class="bubble" id="vecBubble">「りんご」と「みかん」は近い位置にあるよ！「新幹線」は全然ちがうところにあるね。</p></div>
+      </div>
+    </div>
+    <p class="small muted">このアプリでは分かりやすいように「甘さ」「大きさ」「人工物っぽさ」の3つの数字だけを使っています。本物のAIは、1つの言葉を<b>数百〜数千個</b>の数字で表していて、それぞれの数字が何を意味するかは人間にもはっきりとは分かりません。</p>
+  </div>
+
+  <div class="card">
+    <h3>意味の足し算・引き算</h3>
+    <p class="small">言葉が数字になると、計算ができるようになります。下の例は「王族っぽさ」「男性っぽさ」「大人っぽさ」の3つの数字で表した言葉です。「王様 − 男性 ＋ 女性」を計算すると、どの言葉に一番近くなるでしょう？</p>
+    <div class="eq">
+      <select id="wA" aria-label="1つ目の言葉"></select><span class="op">−</span>
+      <select id="wB" aria-label="引く言葉"></select><span class="op">＋</span>
+      <select id="wC" aria-label="足す言葉"></select><span class="op">＝</span>
+      <span class="result" id="wR">？</span>
+    </div>
+    <p class="vec" id="wCalc"></p>
+    <p class="small muted">本物のAIの中でも、このような「意味の計算」に近いことが起きていると知られています（いつもきれいに計算できるわけではありません）。</p>
+  </div>
+</section>
+
+<!-- STEP3 トランスフォーマー -->
+<section class="chapter" id="ch-transformer" data-ch="transformer" hidden>
+  <div class="chap-head">
+    <span class="tag">STEP 3</span>
+    <h2>トランスフォーマー（自己注意機構）― 大事なつながりにハイライト</h2>
+    <p class="lead">今の生成AIの中心にあるしくみが<b>トランスフォーマー</b>です。文章全体を一気に見て、<b>すべての言葉どうしの関係の強さ（関連度）</b>を計算します。これを<b>自己注意機構（Self-Attention）</b>といいます。</p>
+  </div>
+
+  <div class="card">
+    <div class="row" id="attTabs" role="group" aria-label="例文"></div>
+    <p class="small">パーツをクリックすると、その言葉が<b>どの言葉に注目しているか</b>が線で出ます。線が太く、色がこいほど、関係が強いと計算された言葉です。</p>
+    <div class="att-scroll"><div class="att-stage" id="attStage"><svg id="attSvg"></svg><div class="att-row" id="attRow"></div></div></div>
+    <div class="guide"><span data-robot></span><p class="bubble" id="attBubble"></p></div>
+    <p class="small muted">線の数字（関連度）は、説明のために作った値です。本物のAIは、これと同じような計算を何十回も重ねて、言葉の意味をくわしくしていきます。</p>
+  </div>
+
+  <div class="card">
+    <h3>読み方くらべ：順番に読む vs 一気に見る</h3>
+    <p class="small">昔のAIは、文章を1語ずつ順番に読んでいました。長い文だと、最初のほうの言葉の記憶がうすれてしまいます。トランスフォーマーは全部の言葉を同時に（並列に）見るので、離れた言葉どうしのつながりも見つけられます。</p>
+    <div class="row">
+      <button class="btn" id="readSeq">昔のAI：順番に読む</button>
+      <button class="btn primary" id="readPar">トランスフォーマー：一気に見る</button>
+    </div>
+    <div class="readrow" id="readRow"></div>
+    <p class="small" id="readMsg"></p>
+  </div>
+</section>
+
+<!-- 弱点 ハルシネーション -->
+<section class="chapter" id="ch-hallucination" data-ch="hallucination" hidden>
+  <div class="chap-head">
+    <span class="tag">弱点と対策</span>
+    <h2>ハルシネーション（ウソ・幻覚）のしくみ</h2>
+    <p class="lead">AIは、知らない内容でも<b>「言葉のつながりの確率」</b>だけで、自然な文章を作ってしまうことがあります。これを<b>ハルシネーション</b>といいます。AIにウソをつくつもりはありません。もっともらしい文章を作るのが得意なだけなのです。</p>
+  </div>
+
+  <div class="steps3">
+    <div><b>① 知らない質問が来る</b><span class="small">架空のことや、昨日のニュースなど、学習していない内容</span></div>
+    <div><b>② 事実を調べずに予測</b><span class="small">「次に来る確率が高い言葉」だけで続きを決める</span></div>
+    <div><b>③ 自信満々に答える</b><span class="small">それっぽく自然な文章なので、ウソだと気づきにくい</span></div>
+  </div>
+
+  <div class="card">
+    <h3>実験：AIになって答えを作ってみよう</h3>
+    <div class="row" id="hqTabs" role="group" aria-label="質問"></div>
+    <p class="small muted" id="hqNote"></p>
+    <div class="guide"><span data-robot></span><p class="bubble answer" id="hAnswer"></p></div>
+    <p class="small" id="hStepMsg"></p>
+    <div class="bars" id="hBars"></div>
+    <div class="row">
+      <button class="btn primary" id="hStep">次の言葉を選ぶ</button>
+      <button class="btn" id="hAll">最後まで作る</button>
+      <button class="btn" id="hReset">もう一度</button>
+      <button class="btn" id="hCheck" hidden>本当か確かめる</button>
+    </div>
+    <div id="hVerdict" hidden></div>
+  </div>
+
+  <div class="card">
+    <h3>信じる？ 確かめる？</h3>
+    <p class="small">AIがこんなふうに答えました。あなたならどうする？</p>
+    <div class="judge" id="judge"></div>
+  </div>
+
+  <div class="grid3">
+    <div class="card soft"><h3>起こりやすい場面</h3><p class="small">学習していない最新ニュース、架空のできごと、くわしい人が少ない専門的な内容、人の名前や数字・年号など。</p></div>
+    <div class="card soft"><h3>対策① 事実確認</h3><p class="small">レポートや大事な判断に使うときは、教科書・公式サイト・新聞など、<b>別の情報源</b>で必ず確かめる（ファクトチェック）。</p></div>
+    <div class="card soft"><h3>対策② 下書きとして使う</h3><p class="small">AIの答えは「完成品」ではなく「下書き」や「アイデア」。最後に判断するのは自分です。</p></div>
+  </div>
+</section>
+
+<!-- まとめ -->
+<section class="chapter" id="ch-quiz" data-ch="quiz" hidden>
+  <div class="chap-head">
+    <span class="tag">まとめ</span>
+    <h2>確認クイズ</h2>
+    <p class="lead">ここまでの内容をふり返ろう。全部できたら、生成AIのしくみはバッチリです。</p>
+  </div>
+  <div class="card" id="quizBox"></div>
+  <p class="score" id="score" aria-live="polite"></p>
+  <div class="card soft">
+    <h3>ふり返り：AIが文章を作る流れ</h3>
+    <p>文章を<b>トークン</b>に分けて番号にする → 番号を<b>ベクトル</b>（意味の座標）にする → <b>トランスフォーマー</b>で文章全体のつながりを計算する → 次に来そうな言葉を<b>確率</b>で選ぶ。このくり返しです。だからAIの文章は「もっともらしい」けれど「正しいとは限らない」。上手に使うには、<b>確かめる習慣</b>が大切です。</p>
+  </div>
+</section>
+
+<div class="pager">
+  <button class="btn" id="prevBtn"></button>
+  <button class="btn primary" id="nextBtn"></button>
+</div>
+<footer>このアプリのトークンの区切り方・ID・ベクトルの数字・関連度・確率は、しくみを説明するための例です。本物のAIの値とはちがいます。</footer>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- robot ---------- */
+const ROBOT = `<svg viewBox="0 0 56 56" aria-hidden="true"><line x1="28" y1="4" x2="28" y2="12" stroke="var(--ink)" stroke-width="2.5"/><circle cx="28" cy="4" r="3.5" fill="var(--accent)"/><rect x="8" y="12" width="40" height="32" rx="12" fill="var(--p4)" stroke="var(--ink)" stroke-width="2.5"/><rect x="14" y="19" width="28" height="17" rx="7" fill="var(--ink)"/><circle cx="22" cy="27" r="3" fill="var(--p4)"/><circle cx="34" cy="27" r="3" fill="var(--p4)"/><path d="M23 32 q5 4 10 0" stroke="var(--p4)" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="18" y="46" width="20" height="8" rx="4" fill="var(--p5)" stroke="var(--ink)" stroke-width="2.5"/></svg>`;
+document.querySelectorAll("[data-robot]").forEach(e => e.outerHTML = ROBOT);
+
+/* ---------- chapters / routing ---------- */
+const CH = [
+  {id:"intro", name:"はじめに"},
+  {id:"token", name:"トークン化", n:"1"},
+  {id:"vector", name:"ベクトル化", n:"2"},
+  {id:"transformer", name:"トランスフォーマー", n:"3"},
+  {id:"hallucination", name:"ハルシネーション", n:"!"},
+  {id:"quiz", name:"まとめクイズ"}
+];
+$("#chapnav").innerHTML = CH.map(c => `<a href="#${c.id}">${c.n ? `<span class="n">${c.n}</span>` : ""}${c.name}</a>`).join("");
+function route(){
+  let id = location.hash.slice(1);
+  if(!CH.some(c => c.id === id)) id = "intro";
+  CH.forEach(c => { $("#ch-" + c.id).hidden = c.id !== id; });
+  document.querySelectorAll("#chapnav a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + id ? "page" : "false"));
+  const i = CH.findIndex(c => c.id === id);
+  const prev = CH[i-1], next = CH[i+1];
+  $("#prevBtn").hidden = !prev; $("#nextBtn").hidden = !next;
+  if(prev){ $("#prevBtn").textContent = "← " + prev.name; $("#prevBtn").onclick = () => location.hash = prev.id; }
+  if(next){ $("#nextBtn").textContent = next.name + " へ進む →"; $("#nextBtn").onclick = () => location.hash = next.id; }
+  window.scrollTo(0, 0);
+  if(id === "transformer") requestAnimationFrame(drawArcs);
+}
+addEventListener("hashchange", route);
+
+/* ---------- STEP 1: tokenize ---------- */
+const DICT = ["今日","明日","昨日","天気","いい","だ","です","ます","でした","は","が","を","に","で","と","の","も","へ","や","から","まで","ので","とても","本","買った","面白かった","友達","貸した","私","僕","学校","先生","勉強","する","した","します","行く","行った","好き","猫","犬","生成","AI","文章","作る","作った","りんご","みかん","高校","高校生","数学","英語","楽しい","楽しかった","雨","晴れ","降る","食べる","食べた","ご飯","電車","新幹線","速い","大きい","部活","放課後","宿題","テスト","難しい","スマホ","ゲーム","音楽","聞く","見る","映画","おいしい","ラーメン","カレー","朝","夜","毎日","いつも","少し","すごく","人工","知能","日本","東京","富士山","山","高い","川","海","夏","冬","休み","質問","答える","使う","便利","情報","調べる","。","、","！","？"];
+const FIXED_ID = {"今日":1024,"は":52,"いい":890,"天気":3412,"だ":15};
+const DSORT = [...DICT].sort((a,b) => b.length - a.length);
+function tid(t){ if(FIXED_ID[t]) return FIXED_ID[t]; let h = 7; for(const ch of t) h = (h*131 + ch.codePointAt(0)) % 49000; return h + 100; }
+function tokenize(str){
+  const s = str.replace(/\s+/g, ""); const out = []; let i = 0;
+  while(i < s.length){
+    const hit = DSORT.find(v => s.startsWith(v, i));
+    if(hit){ out.push({t:hit, known:true}); i += hit.length; continue; }
+    const m = s.slice(i).match(/^[A-Za-z]+/);
+    if(m){ for(let k = 0; k < m[0].length; k += 4) out.push({t:m[0].slice(k, k+4), known:false}); i += m[0].length; continue; }
+    const ch = String.fromCodePoint(s.codePointAt(i));
+    out.push({t:ch, known:false}); i += ch.length;
+  }
+  return out;
+}
+function piecesHTML(toks, withId = true){
+  return toks.map((x,i) => `<span class="pc"><span class="piece ${x.known === false ? "unk" : "c" + (i % 5)}">${esc(x.t)}</span>${withId ? `<span class="down">▼</span><span class="pid">${tid(x.t)}</span>` : ""}</span>`).join("");
+}
+const PRESETS = ["今日はいい天気だ","昨日買った本はとても面白かった","AIは文章を作るのが得意です","私はラーメンが好きです"];
+$("#tokPresets").innerHTML = PRESETS.map(p => `<button class="pill" data-p="${esc(p)}">${esc(p)}</button>`).join("");
+$("#tokPresets").addEventListener("click", e => { const b = e.target.closest(".pill"); if(b){ $("#tokIn").value = b.dataset.p; renderTok(); } });
+function renderTok(){
+  const toks = tokenize($("#tokIn").value);
+  $("#tokOut").innerHTML = piecesHTML(toks);
+  document.querySelectorAll("#tokPresets .pill").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === $("#tokIn").value));
+  const unk = toks.filter(x => !x.known).length;
+  $("#tokNote").innerHTML = toks.length
+    ? `<b>${toks.length}個</b>のパーツ（トークン）に分かれました。AIから見ると、この文は <span class="mono">[${toks.map(x => tid(x.t)).join(", ")}]</span> という<b>数字の列</b>です。` + (unk ? `<br><span class="muted">点線のパーツ ${unk}個は、辞書にないので小さく分けられた文字です。</span>` : "")
+    : "文を入力すると、ここにパーツが出ます。";
+}
+$("#tokIn").addEventListener("input", renderTok);
+
+// cut game
+const CUT_TOKS = ["昨日","買った","本","は","とても","面白かった"];
+const CUT_STR = CUT_TOKS.join("");
+const CUT_ANS = new Set(); { let p = 0; CUT_TOKS.slice(0, -1).forEach(t => { p += t.length; CUT_ANS.add(p); }); }
+let cuts = new Set();
+function renderCut(){
+  const chars = [...CUT_STR];
+  $("#cutLine").innerHTML = chars.map((c,i) => `<span class="ch">${c}</span>` + (i < chars.length-1 ? `<button class="gap" data-i="${i+1}" aria-pressed="${cuts.has(i+1)}" aria-label="${c}と${chars[i+1]}のあいだで区切る"></button>` : "")).join("");
+}
+$("#cutLine").addEventListener("click", e => { const g = e.target.closest(".gap"); if(!g) return; const i = +g.dataset.i; cuts.has(i) ? cuts.delete(i) : cuts.add(i); renderCut(); });
+$("#cutCheck").addEventListener("click", () => {
+  const hit = [...cuts].filter(i => CUT_ANS.has(i)).length, extra = cuts.size - hit;
+  const fb = $("#cutFb");
+  if(hit === CUT_ANS.size && extra === 0){ fb.className = "fb ok"; fb.textContent = "AIの区切り方とぴったり同じ！ すごい！"; }
+  else { fb.className = "fb ng"; fb.textContent = `AIと同じ区切り：${hit} / ${CUT_ANS.size}か所` + (extra ? `、AIとちがう区切り：${extra}か所` : "") + "。下がAIの区切り方の例です。区切り方に1つの正解があるわけではありません。"; }
+  $("#cutAns").hidden = false;
+  $("#cutAns").innerHTML = piecesHTML(CUT_TOKS.map(t => ({t, known:true})));
+});
+$("#cutReset").addEventListener("click", () => { cuts = new Set(); renderCut(); $("#cutFb").textContent = ""; $("#cutAns").hidden = true; });
+$("#enEx").innerHTML = piecesHTML(["I"," like"," apples","."].map(t => ({t, known:true})), false) + `<span class="small muted" style="align-self:center">英語：4個</span>`;
+$("#jaEx").innerHTML = piecesHTML(["私","は","りんご","が","好き","です","。"].map(t => ({t, known:true})), false) + `<span class="small muted" style="align-self:center">日本語：7個</span>`;
+
+/* ---------- STEP 2: vectors ---------- */
+const AX = ["甘さ","大きさ","人工物っぽさ"];
+const WORDS = {
+  "りんご":[.80,.22,.08], "みかん":[.74,.18,.10], "いちご":[.88,.08,.06], "スイカ":[.66,.48,.08],
+  "ケーキ":[.94,.26,.78], "チョコ":[.86,.10,.86], "ラーメン":[.12,.30,.70],
+  "新幹線":[.04,.96,.96], "バス":[.06,.78,.90], "自転車":[.03,.40,.82],
+  "くじら":[.05,1.0,.04], "ぞう":[.10,.86,.03], "ねこ":[.18,.20,.05], "いぬ":[.08,.28,.10]
+};
+const GROUP = w => ["りんご","みかん","いちご","スイカ"].includes(w) ? 0 : ["ケーキ","チョコ","ラーメン"].includes(w) ? 1 : ["新幹線","バス","自転車"].includes(w) ? 3 : 4;
+let selW = ["りんご","みかん"];
+["axX","axY"].forEach((id,k) => { $("#" + id).innerHTML = AX.map((a,i) => `<option value="${i}">${a}</option>`).join(""); $("#" + id).value = k === 0 ? 0 : 2; });
+const dist = (a,b) => Math.hypot(...a.map((v,i) => v - b[i]));
+function renderMap(){
+  const xi = +$("#axX").value, yi = +$("#axY").value;
+  const L = 50, T = 20, W = 340, H = 330;
+  const px = v => L + v*W, py = v => T + H - v*H;
+  let s = `<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="var(--bg)" stroke="var(--line)"/>`;
+  for(let g = 0; g <= 4; g++){ const v = g/4; s += `<line x1="${px(v)}" y1="${T}" x2="${px(v)}" y2="${T+H}" stroke="var(--line)" stroke-width="0.6"/><line x1="${L}" y1="${py(v)}" x2="${L+W}" y2="${py(v)}" stroke="var(--line)" stroke-width="0.6"/>`; }
+  s += `<text x="${L+W}" y="${T+H+30}" text-anchor="end" font-size="13" fill="var(--muted)">${AX[xi]} →</text><text x="${L-8}" y="${T+H+18}" text-anchor="end" font-size="11" fill="var(--muted)">0</text><text x="${L+W}" y="${T+H+16}" text-anchor="middle" font-size="11" fill="var(--muted)">1</text><text x="${L-8}" y="${T+6}" text-anchor="end" font-size="11" fill="var(--muted)">1</text>`;
+  s += `<text transform="translate(${L-22},${T+H/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--muted)">↑ ${AX[yi]}</text>`;
+  if(selW.length === 2){ const a = WORDS[selW[0]], b = WORDS[selW[1]]; s += `<line x1="${px(a[xi])}" y1="${py(a[yi])}" x2="${px(b[xi])}" y2="${py(b[yi])}" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
+  const placed = [];
+  const pcol = ["var(--p1)","var(--p2)","var(--p3)","var(--p4)","var(--p5)"];
+  Object.entries(WORDS).sort((a,b) => b[1][yi] - a[1][yi]).forEach(([w,v]) => {
+    const x = px(v[xi]), y = py(v[yi]); const on = selW.includes(w);
+    let ly = y - 12; const lw = w.length*13 + 6;
+    while(placed.some(p => Math.abs(p.x - x) < (p.w + lw)/2 && Math.abs(p.y - ly) < 15)) ly += 15;
+    placed.push({x, y:ly, w:lw});
+    s += `<g class="pt" data-w="${w}" tabindex="0" role="button" aria-label="${w}"><circle cx="${x}" cy="${y}" r="${on ? 9 : 7}" fill="${pcol[GROUP(w)]}" stroke="${on ? "var(--accent)" : "var(--ink)"}" stroke-width="${on ? 3 : 1.5}"/><text x="${x}" y="${ly}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)" style="paint-order:stroke;stroke:var(--bg);stroke-width:3px">${w}</text></g>`;
+  });
+  $("#mapSvg").innerHTML = s;
+  const info = selW.map(w => `<div><b>${w}</b> → <span class="vec">[${WORDS[w].map(n => n.toFixed(2)).join(", ")}]</span></div>`).join("");
+  $("#vecInfo").innerHTML = info + `<div class="muted">[${AX.join("、")}] の順の数字です</div>`;
+  if(selW.length === 2){
+    const d = dist(WORDS[selW[0]], WORDS[selW[1]]); const sim = Math.max(0, 1 - d/Math.sqrt(3));
+    $("#simBar").style.width = (sim*100).toFixed(0) + "%";
+    $("#simText").innerHTML = `距離 <span class="mono">${d.toFixed(2)}</span>　→　似ている度 <b class="mono">${(sim*100).toFixed(0)}%</b>`;
+    $("#vecBubble").textContent = sim > .85 ? `「${selW[0]}」と「${selW[1]}」はすぐ近く！ 意味が似ている言葉だと計算できるね。` : sim > .6 ? `「${selW[0]}」と「${selW[1]}」は、少し似ているところがあるみたい。` : `「${selW[0]}」と「${selW[1]}」は遠くはなれているね。意味がちがう言葉だよ。`;
+  } else { $("#simBar").style.width = "0%"; $("#simText").textContent = "もう1つ言葉をクリックしてね。"; $("#vecBubble").textContent = "地図の上の言葉をもう1つ選んでね。"; }
+}
+function pickW(w){ if(selW.includes(w)) selW = selW.filter(x => x !== w); else { selW.push(w); if(selW.length > 2) selW.shift(); } renderMap(); }
+$("#mapSvg").addEventListener("click", e => { const g = e.target.closest(".pt"); if(g) pickW(g.dataset.w); });
+$("#mapSvg").addEventListener("keydown", e => { const g = e.target.closest(".pt"); if(g && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); pickW(g.dataset.w); } });
+$("#axX").addEventListener("change", renderMap); $("#axY").addEventListener("change", renderMap);
+
+const KW = {"王様":[1,1,1],"女王":[1,0,1],"王子":[1,1,0],"王女":[1,0,0],"男性":[0,1,1],"女性":[0,0,1],"男の子":[0,1,0],"女の子":[0,0,0]};
+const KAX = ["王族","男性","大人"];
+["wA","wB","wC"].forEach((id,k) => { $("#" + id).innerHTML = Object.keys(KW).map(w => `<option>${w}</option>`).join(""); $("#" + id).value = ["王様","男性","女性"][k]; $("#" + id).addEventListener("change", renderEq); });
+function renderEq(){
+  const a = KW[$("#wA").value], b = KW[$("#wB").value], c = KW[$("#wC").value];
+  const r = a.map((v,i) => v - b[i] + c[i]);
+  let best = null, bd = 1e9; Object.entries(KW).forEach(([w,v]) => { const d = dist(v, r); if(d < bd){ bd = d; best = w; } });
+  $("#wR").textContent = best;
+  const f = v => "[" + v.map(n => (n < 0 ? "−" : "") + Math.abs(n)).join(", ") + "]";
+  $("#wCalc").innerHTML = `${f(a)} − ${f(b)} ＋ ${f(c)} ＝ ${f(r)}　<span class="muted">（[${KAX.join("、")}]）</span>` + (bd > 0.01 ? `<br><span class="muted">ぴったりの言葉はないので、一番近い「${best}」を選びました。</span>` : "");
+}
+
+/* ---------- STEP 3: attention ---------- */
+const SENTS = [
+  {label:"本を友達に貸した", toks:["昨日","買った","本","は","とても","面白かった","ので","友達","に","貸した"], focus:9,
+   att:{0:{1:.8,2:.3},1:{2:.85,0:.7},2:{1:.8,5:.6,9:.65},3:{2:.7},4:{5:.9},5:{2:.9,4:.8},6:{5:.7,9:.6},7:{9:.8,8:.5},8:{7:.8,9:.5},9:{2:.9,7:.7,1:.3,0:.15,5:.35,8:.3}},
+   notes:{9:"「貸した」のは何？ 「昨日」じゃなくて「本」だね！（0.9）　だれに？ →「友達」（0.7）。遠く離れた言葉のつながりもバッチリ見つけられるよ。",
+          5:"何が面白かった？ →「本」（0.9）。「とても」が「面白かった」を強めているね。",
+          2:"「本」は「買った」「面白かった」「貸した」の3つとつながっているよ。この本がどんな本なのか、まわりの言葉から意味がくわしくなるんだ。",
+          0:"「昨日」は「買った」と強くつながる。いつ買ったのかを表しているんだね。",
+          7:"「友達」は「貸した」とつながる。だれに貸したのかが分かるね。"}},
+  {label:"はし（川）", toks:["川","に","かかった","はし","を","歩いて","渡る"], focus:3,
+   att:{3:{0:.9,2:.6,5:.5,6:.85},0:{2:.6,3:.7},6:{3:.85,5:.6,0:.4},2:{0:.6,3:.8},5:{6:.8,3:.4}},
+   notes:{3:"「はし」は「川」「渡る」と強くつながっている。だから、この「はし」は <b>橋</b> だと分かるよ！"}},
+  {label:"はし（ご飯）", toks:["お母さん","が","はし","で","ご飯","を","食べる"], focus:2,
+   att:{2:{4:.9,6:.85,3:.4,0:.15},6:{4:.9,2:.6,0:.4},4:{6:.8,2:.6},0:{6:.5,1:.6}},
+   notes:{2:"同じ「はし」でも、こっちは「ご飯」「食べる」と強くつながっている。だから <b>箸</b> だと分かるね！ 前の例文とくらべてみて。"}}
+];
+let sI = 0, fI = SENTS[0].focus;
+function attOf(s, i){
+  if(s.att[i]) return s.att[i];
+  const o = {}; if(i > 0) o[i-1] = .3; if(i < s.toks.length-1) o[i+1] = .3; return o;
+}
+function renderAtt(){
+  const s = SENTS[sI];
+  $("#attTabs").innerHTML = SENTS.map((x,i) => `<button class="pill" data-i="${i}" aria-pressed="${i === sI}">${x.label}</button>`).join("");
+  const w = attOf(s, fI);
+  $("#attRow").innerHTML = s.toks.map((t,i) => {
+    const v = w[i] || 0;
+    const bg = i === fI ? "var(--p5)" : `color-mix(in srgb, var(--att) ${Math.round(v*85)}%, var(--pz))`;
+    return `<span class="pc"><span class="piece${i === fI ? " sel" : ""}" data-i="${i}" role="button" tabindex="0" style="background:${bg}">${esc(t)}</span></span>`;
+  }).join("");
+  $("#attBubble").innerHTML = (s.notes[fI]) || `「${esc(s.toks[fI])}」が注目している言葉に線が出ているよ。線が太いほど、強く関係していると計算されたんだ。`;
+  drawArcs();
+}
+function drawArcs(){
+  const stage = $("#attStage"); if(!stage || stage.offsetParent === null) return;
+  const s = SENTS[sI], w = attOf(s, fI), svg = $("#attSvg");
+  const els = [...stage.querySelectorAll(".att-row .piece")];
+  const base = 150;
+  svg.setAttribute("width", stage.scrollWidth); svg.setAttribute("height", base);
+  svg.setAttribute("viewBox", `0 0 ${stage.scrollWidth} ${base}`);
+  const cx = el => el.offsetLeft + el.offsetWidth/2 + (el.parentElement.offsetLeft || 0) * 0;
+  const sr = stage.getBoundingClientRect();
+  const center = el => { const r = el.getBoundingClientRect(); return r.left - sr.left + r.width/2; };
+  const x0 = center(els[fI]);
+  let out = "";
+  Object.entries(w).sort((a,b) => a[1] - b[1]).forEach(([j,v]) => {
+    const x1 = center(els[+j]); const dx = Math.abs(x1 - x0);
+    const h = Math.min(base - 14, 26 + dx*0.32); const mx = (x0 + x1)/2;
+    out += `<path d="M ${x0} ${base-2} Q ${mx} ${base - 2 - h*2} ${x1} ${base-2}" fill="none" stroke="var(--arc)" stroke-width="${(1.5 + v*9).toFixed(1)}" stroke-opacity="${(.25 + v*.7).toFixed(2)}" stroke-linecap="round"/>`;
+    out += `<text x="${mx}" y="${base - 2 - h - 6}" text-anchor="middle" font-size="12" font-family="var(--f-mono)" font-weight="700" fill="var(--ink)" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px">${v.toFixed(1)}</text>`;
+  });
+  svg.innerHTML = out;
+}
+$("#attTabs").addEventListener("click", e => { const b = e.target.closest(".pill"); if(b){ sI = +b.dataset.i; fI = SENTS[sI].focus; renderAtt(); } });
+$("#attRow").addEventListener("click", e => { const p = e.target.closest(".piece"); if(p){ fI = +p.dataset.i; renderAtt(); } });
+$("#attRow").addEventListener("keydown", e => { const p = e.target.closest(".piece"); if(p && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); fI = +p.dataset.i; renderAtt(); $(`#attRow .piece[data-i="${fI}"]`).focus(); } });
+addEventListener("resize", () => requestAnimationFrame(drawArcs));
+
+const READ = SENTS[0].toks; let readTimer = null;
+function renderRead(){ $("#readRow").innerHTML = READ.map(t => `<span>${t}</span>`).join(""); }
+$("#readSeq").addEventListener("click", () => {
+  clearInterval(readTimer); renderRead(); const sp = [...$("#readRow").children]; let k = 0;
+  $("#readMsg").textContent = "1語ずつ読んでいます…";
+  readTimer = setInterval(() => {
+    sp.forEach((el,i) => { if(i <= k){ el.classList.add("on"); el.style.opacity = Math.max(.15, 1 - (k - i)*.18).toFixed(2); } });
+    k++;
+    if(k >= sp.length){ clearInterval(readTimer); $("#readMsg").innerHTML = "読み終わるころには、「昨日」「買った」「本」の記憶がうすくなっています。これでは「何を貸したのか」が分かりにくくなります。"; }
+  }, RM ? 30 : 380);
+});
+$("#readPar").addEventListener("click", () => {
+  clearInterval(readTimer); renderRead();
+  [...$("#readRow").children].forEach(el => { el.classList.add("on"); el.style.opacity = 1; });
+  $("#readMsg").innerHTML = "全部の言葉を<b>同時に</b>見られるので、最後の「貸した」と最初のほうの「本」のつながりもすぐ分かります。たくさんの計算を並列にできるので、速く学習できるのもトランスフォーマーの強みです。";
+});
+
+/* ---------- 弱点: hallucination ---------- */
+// tree: node = {opts:[[text, prob, child]]} ; leaf = null
+const HQ = [
+  {label:"「幻の王国」について教えて", kind:"架空のできごと", note:"「幻の王国」は、このアプリで作った架空の国です。本当はどこにもありません。",
+   start:"「幻の王国」は、",
+   tree:{opts:[
+     ["昨日", .45, {opts:[["発見されました！", .7, {opts:[["非常に美しい場所です！", .8, null],["金がたくさんあるそうです！", .2, null]]}],["話題になりました！", .3, {opts:[["多くの人が訪れています。", 1, null]]}]]}],
+     ["古代に", .30, {opts:[["ヨーロッパで栄えた国です。", .6, {opts:[["王様は3人いました。", 1, null]]}],["アジアにあった国です。", .4, {opts:[["今は遺跡が残っています。", 1, null]]}]]}],
+     ["山の奥にある", .15, {opts:[["黄金の国です！", 1, null]]}],
+     ["実在しない、", .10, {opts:[["架空の国のようです。", 1, null]]}]
+   ]},
+   judge: ans => ans.includes("実在しない") ? "true-luck" : "lie",
+   why:"AIは「幻の王国」を知りません。でも事実を調べずに、「国」の説明によく出てくる<b>言葉のつながり</b>を確率で選んで、本当のことのように続きを作ってしまいました。"},
+  {label:"昨日のニュースを教えて", kind:"最新の情報", note:"AIが学習した文章は、ある時点までのものです。昨日のことは学習していません。",
+   start:"昨日は、",
+   tree:{opts:[
+     ["大きな地震が", .35, {opts:[["ありました。", 1, {opts:[["多くの人が避難しました。", 1, null]]}]]}],
+     ["新しいスマホが", .30, {opts:[["発売されました。", 1, {opts:[["人気で売り切れています！", 1, null]]}]]}],
+     ["日本代表が", .25, {opts:[["優勝しました！", 1, {opts:[["日本中が喜びました！", 1, null]]}]]}],
+     ["（私は最新の情報を", .10, {opts:[["持っていないので、ニュースサイトで確かめてください）", 1, null]]}]
+   ]},
+   judge: ans => ans.includes("最新の情報を") ? "true-luck" : "lie",
+   why:"AIは昨日のニュースを知りません。それでも「ニュースでよく出てくる言葉の並び」を確率で選んだので、本当にあったかのような文章になりました。"},
+  {label:"富士山の高さは？", kind:"よく知られた事実", note:"富士山の高さは、学習した文章の中に何度も出てくる有名な事実です。",
+   start:"富士山の高さは、",
+   tree:{opts:[
+     ["3776メートル", .92, {opts:[["です。", 1, null]]}],
+     ["3000メートル", .05, {opts:[["です。", 1, null]]}],
+     ["4000メートル", .03, {opts:[["です。", 1, null]]}]
+   ]},
+   judge: ans => ans.includes("3776") ? "true" : "lie",
+   why:"「富士山の高さは3776メートル」という文は学習データにたくさん出てくるので、確率がとても高くなります。だから正しく答えやすいのです。"}
+];
+let hI = 0, hNode, hText, hDone, hLast;
+function hReset(){ const q = HQ[hI]; hNode = q.tree; hText = q.start; hDone = false; hLast = null; renderH(); }
+function hPickIdx(opts){ const r = Math.random(); let a = 0; for(let i = 0; i < opts.length; i++){ a += opts[i][1]; if(r < a) return i; } return opts.length - 1; }
+function hStepOnce(){
+  if(hDone) return;
+  const i = hPickIdx(hNode.opts); const [t,p,child] = hNode.opts[i];
+  hLast = {opts:hNode.opts, i};
+  hText += t; hNode = child; if(!child) hDone = true;
+  renderH();
+}
+function renderH(){
+  const q = HQ[hI];
+  $("#hqTabs").innerHTML = HQ.map((x,i) => `<button class="pill" data-i="${i}" aria-pressed="${i === hI}">${x.label}</button>`).join("");
+  $("#hqNote").textContent = `質問の種類：${q.kind}。${q.note}`;
+  $("#hAnswer").textContent = hText + (hDone ? "" : " …");
+  const show = hLast ? hLast.opts : hNode.opts;
+  $("#hStepMsg").innerHTML = hLast ? `次の言葉の候補と確率（<b style="color:var(--accent)">赤</b>が選ばれた言葉）：` : `次の言葉の候補と確率。「次の言葉を選ぶ」を押すと、確率にしたがってくじ引きします。`;
+  $("#hBars").innerHTML = show.map(([t,p],i) => `<div class="bar${hLast && hLast.i === i ? " pick" : ""}"><span class="t">${esc(t)}</span><span class="tr"><i style="width:${(p*100).toFixed(1)}%"></i></span><span class="p">${(p*100).toFixed(0)}%</span></div>`).join("");
+  $("#hStep").disabled = hDone; $("#hAll").disabled = hDone;
+  $("#hCheck").hidden = !hDone; $("#hVerdict").hidden = true;
+  if(hDone) $("#hStepMsg").innerHTML = "答えができあがりました。AIくんは自信満々です。でも、これは本当でしょうか？";
+}
+$("#hqTabs").addEventListener("click", e => { const b = e.target.closest(".pill"); if(b){ hI = +b.dataset.i; hReset(); } });
+$("#hStep").addEventListener("click", hStepOnce);
+$("#hAll").addEventListener("click", () => { while(!hDone) hStepOnce(); });
+$("#hReset").addEventListener("click", hReset);
+$("#hCheck").addEventListener("click", () => {
+  const q = HQ[hI], j = q.judge(hText), v = $("#hVerdict");
+  v.hidden = false;
+  if(j === "lie") v.innerHTML = `<div class="verdict lie"><b class="big">ウソでした（ハルシネーション）</b><p>${q.why}</p><p class="small">「もう一度」を押すと、くじ引きの結果で別のウソになることもあります。何回かためしてみよう。</p></div>`;
+  else if(j === "true-luck") v.innerHTML = `<div class="verdict true"><b class="big">今回は正直な答えになりました</b><p>確率は低かったけれど、今回は「知らない」という答えが選ばれました。最近のAIは「分かりません」と答える練習もしています。それでも、いつもそう答えるとは限りません。</p></div>`;
+  else v.innerHTML = `<div class="verdict true"><b class="big">正しい答えでした</b><p>${q.why}</p><p class="small">ただし、確率は100%ではないので、まちがえることもあります。何回かためしてみよう。</p></div>`;
+});
+
+const JUDGE = [
+  {q:"織田信長は1600年に関ヶ原の戦いで勝ちました。", a:"check", e:"確かめるのが正解。じつはこれはまちがいです（関ヶ原の戦いは1600年ですが、勝ったのは徳川家康で、信長は1582年に亡くなっています）。人物・年号は特にまちがいやすいところです。"},
+  {q:"文化祭のポスターのキャッチコピー案：「つながる、ひろがる、ぼくらの青春」", a:"use", e:"アイデア出しなら、そのまま参考にしてOK。正解・不正解のある「事実」ではないからです。ただし、自分で読んで、良いかどうかを判断しよう。"},
+  {q:"この薬は、1日に5回飲んでも安全です。", a:"check", e:"確かめるのが正解。健康や安全に関わることは、必ず医師・薬剤師や説明書で確認しよう。"},
+  {q:"今日の午後、〇〇駅の電車は止まっています。", a:"check", e:"確かめるのが正解。AIは最新の情報を知らないことが多いので、鉄道会社の公式サイトなどで調べよう。"}
+];
+$("#judge").innerHTML = JUDGE.map((x,i) => `<div class="jcard"><q>${esc(x.q)}</q><div class="row"><button class="btn" data-j="${i}" data-a="use">そのまま使う</button><button class="btn" data-j="${i}" data-a="check">確かめる</button></div><p class="fb" id="jfb${i}" aria-live="polite"></p></div>`).join("");
+$("#judge").addEventListener("click", e => {
+  const b = e.target.closest("button[data-j]"); if(!b) return;
+  const x = JUDGE[+b.dataset.j], fb = $("#jfb" + b.dataset.j), ok = b.dataset.a === x.a;
+  fb.className = "fb " + (ok ? "ok" : "ng"); fb.textContent = (ok ? "いいね！ " : "ちょっと待って！ ") + x.e;
+});
+
+/* ---------- quiz ---------- */
+const QUIZ = [
+  {q:"AIは、文章をトークンに分けたあと、何に変えて計算する？", o:["絵","数値（ID）","音"], a:1},
+  {q:"ベクトル化すると、「りんご」と「みかん」はどうなる？", o:["意味の地図の上で近くに置かれる","遠くはなれた場所に置かれる","同じ番号になる"], a:0},
+  {q:"「昨日買った本を友達に貸した」。トランスフォーマーが「貸した」と一番強く関係していると計算するのは？", o:["昨日","本","とても"], a:1},
+  {q:"ハルシネーションが起こるおもな理由は？", o:["AIがわざとウソをつくから","事実を調べずに、言葉のつながりの確率で文章を作るから","インターネットが遅いから"], a:1},
+  {q:"AIの答えをレポートに使いたい。どうする？", o:["AIは賢いので、そのまま写す","教科書や公式サイトなど、別の情報源で事実を確かめる","長い答えほど正しいので、長い答えを選ぶ"], a:1}
+];
+const qState = QUIZ.map(() => null);
+$("#quizBox").innerHTML = QUIZ.map((x,qi) => `<div class="q"><h3>Q${qi+1}. ${x.q}</h3><div class="opts">${x.o.map((o,oi) => `<button class="opt" data-q="${qi}" data-o="${oi}">${o}</button>`).join("")}</div><p class="fb" id="qfb${qi}" aria-live="polite"></p></div>`).join("");
+$("#quizBox").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if(!b) return;
+  const qi = +b.dataset.q, oi = +b.dataset.o, x = QUIZ[qi];
+  b.parentElement.querySelectorAll(".opt").forEach(o => o.classList.remove("right","wrong"));
+  const fb = $("#qfb" + qi);
+  if(oi === x.a){ b.classList.add("right"); fb.className = "fb ok"; fb.textContent = "正解！"; if(qState[qi] === null) qState[qi] = true; }
+  else { b.classList.add("wrong"); fb.className = "fb ng"; fb.textContent = "おしい！ もう一度考えてみよう。"; if(qState[qi] === null) qState[qi] = false; }
+  const done = qState.filter(v => v !== null).length;
+  if(done === QUIZ.length){ const n = qState.filter(Boolean).length; $("#score").textContent = `1回目で正解：${n} / ${QUIZ.length}問` + (n === QUIZ.length ? "　パーフェクト！" : ""); }
+});
+
+/* ---------- boot ---------- */
+renderTok(); renderCut(); renderMap(); renderEq(); renderAtt(); renderRead(); hReset();
+route();
+</script>
+
+</body>
+</html>
